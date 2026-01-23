@@ -19,7 +19,13 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
 });
 
 function getPageText() {
-    return document.body.innerText;
+    let text = document.body.innerText;
+    const inputs = document.querySelectorAll('input, textarea');
+    inputs.forEach((input: any) => {
+        if (input.value) text += ` ${input.value}`;
+        if (input.placeholder) text += ` ${input.placeholder}`;
+    });
+    return text;
 }
 
 function initFuse() {
@@ -37,6 +43,39 @@ function initFuse() {
         threshold: 0.4,
         ignoreLocation: true,
         isCaseSensitive: false,
+    });
+}
+
+function highlightInputs(keywords: string[]) {
+    // Clear previous input highlights
+    clearInputHighlights();
+
+    const inputs = document.querySelectorAll('input, textarea');
+    // Convert keywords to lowercase for case-insensitive comparison
+    const lowerKeywords = keywords.map(k => k.toLowerCase());
+
+    inputs.forEach((input: any) => {
+        // Skip hidden inputs
+        if (input.type === 'hidden' || input.style.display === 'none' || input.style.visibility === 'hidden') return;
+
+        const val = input.value || input.placeholder;
+        if (!val) return;
+
+        // Check if input value contains any of the keywords
+        const lowerVal = val.toLowerCase();
+        // Just check for existence of match to highlight the container
+        const hasMatch = lowerKeywords.some(k => lowerVal.includes(k));
+
+        if (hasMatch) {
+            input.classList.add('ai-pagemind-input-match');
+        }
+    });
+}
+
+function clearInputHighlights() {
+    const inputs = document.querySelectorAll('.ai-pagemind-input-match');
+    inputs.forEach(input => {
+        input.classList.remove('ai-pagemind-input-match');
     });
 }
 
@@ -66,6 +105,9 @@ function handleSearch(query: string) {
         return;
     }
 
+    // Highlight inputs manually
+    highlightInputs(keywords);
+
     const instance = new Mark(document.body);
 
     // First unmark previous
@@ -89,4 +131,5 @@ function handleSearch(query: string) {
 function handleClear() {
     const instance = new Mark(document.body);
     instance.unmark();
+    clearInputHighlights();
 }

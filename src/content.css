@@ -5,3 +5,17 @@
     box-shadow: 0 0 2px rgba(0, 0, 0, 0.2);
     display: inline;
 }
+
+/* Input Match - Highlight the entire box */
+/* Input Match - Highlight the Text with Glow */
+.ai-pagemind-input-match {
+    background-color: rgba(255, 235, 59, 0.1) !important;
+    /* Very subtle yellow tint */
+    border: 1px solid #ffe600 !important;
+    /* Thin yellow border */
+    text-shadow: 0 0 8px #ffe600, 0 0 2px #ffe600 !important;
+    /* vivid yellow glow on text */
+    color: #000 !important;
+    /* Ensure text is dark for contrast against glow */
+    transition: all 0.3s ease;
+}
