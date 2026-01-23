@@ -5,10 +5,10 @@ import './content.css';
 console.log("AI PageMind Content Script Loaded");
 
 let fuseInstance: Fuse<string> | null = null;
-// let lastUrl = location.href;
 
 chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     if (request.action === "search") {
+        console.log("Received search request:", request.query);
         handleSearch(request.query);
         sendResponse({ status: "searching" });
     } else if (request.action === "clear") {
@@ -19,46 +19,50 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
 });
 
 function getPageText() {
-    // Be smart about getting text. innerText of body includes scripts/styles sometimes if not careful, but usually fine.
-    // Better to use a TreeWalker? For Fuse index, just extracting words is fine.
     return document.body.innerText;
 }
 
 function initFuse() {
-    // Always update text content as page might have changed
     const text = getPageText();
-    // Extract words: splitting by non-word chars
-    const words = Array.from(new Set(text.split(/[\s,.!?;:()\[\]"']+/).filter(w => w.length > 2 && !/^\d+$/.test(w))));
+    // Split by any non-word character (excluding - and _) to capture words better
+    const words = Array.from(new Set(
+        text.split(/[^a-zA-Z0-9\-_]+/)
+            .filter(w => w.length > 1 && !/^\d+$/.test(w))
+    ));
 
-    // Basic cleaning
+    console.log(`[AI PageMind] Indexed ${words.length} unique words.`);
 
     fuseInstance = new Fuse(words, {
         includeScore: true,
         threshold: 0.4,
-        // ignoreLocation: true is good for 'bag of words' search
         ignoreLocation: true,
         isCaseSensitive: false,
     });
 }
 
 function handleSearch(query: string) {
-    // Re-init to capture current page state
+    if (!query || query.trim().length === 0) return;
+
     initFuse();
 
     if (!fuseInstance) return;
 
-    // 1. Fuzzy match
     const results = fuseInstance.search(query);
+    let keywords = results.map(r => r.item);
 
-    // Filter results? 
-    // Fuse returns matches. 
-    // We want to highlight these words on the page.
-    const keywords = results.map(r => r.item);
+    console.log(`[AI PageMind] Query: "${query}" -> Fuzzy Matches:`, keywords);
 
-    console.log(`[AI PageMind] Query: "${query}" -> Matches:`, keywords);
+    // Fallback: Always include the exact query to ensure direct matches are highlighted
+    // even if the fuzzy index missed them or they were filtered out.
+    if (!keywords.includes(query)) {
+        keywords.push(query);
+    }
+
+    // Remove duplicates and very short keywords (unless it's the specific query)
+    keywords = [...new Set(keywords)].filter(k => k.length > 1 || k === query);
 
     if (keywords.length === 0) {
-        console.log("[AI PageMind] No matches found.");
+        console.log("[AI PageMind] No keywords to highlight.");
         return;
     }
 
@@ -73,7 +77,10 @@ function handleSearch(query: string) {
                 className: 'ai-pagemind-highlight',
                 separateWordSearch: false,
                 caseSensitive: false,
-                accuracy: 'partially'
+                accuracy: 'partially',
+                done: (count) => {
+                    console.log(`[AI PageMind] Highlighted ${count} occurrences.`);
+                }
             });
         }
     });
